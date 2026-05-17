@@ -246,6 +246,7 @@ const translation: typeof en = {
 		progress: '⌛️ 同步进度: {{percent}}%',
 		progressStats: '已完成 {{completed}} / {{total}}',
 		progressTitle: '同步进度',
+		retryIn: 'Sync · retry in {{relativeTime}}',
 		runKind: {
 			fast: '快速',
 			normal: '普通',
@@ -260,6 +261,9 @@ const translation: typeof en = {
 	time: {
 		daysAgo: '{{count}}天前',
 		hoursAgo: '{{count}}小时前',
+		inHours: 'in {{count}}h',
+		inMinutes: 'in {{count}} min',
+		inSeconds: 'in {{count}}s',
 		justNow: '刚刚',
 		longAgo: '很久前',
 		minutesAgo: '{{count}}分钟前',

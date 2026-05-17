@@ -248,6 +248,7 @@ const translation: typeof en = {
 		progress: '⌛️ Прогресс синхронизации: {{percent}}%',
 		progressStats: 'Выполнено {{completed}} / {{total}}',
 		progressTitle: 'Прогресс синхронизации',
+		retryIn: 'Sync · retry in {{relativeTime}}',
 		runKind: {
 			fast: 'Быстрая',
 			normal: 'Обычная',
@@ -262,6 +263,9 @@ const translation: typeof en = {
 	time: {
 		daysAgo: '{{count}} дн. назад',
 		hoursAgo: '{{count}} ч. назад',
+		inHours: 'in {{count}}h',
+		inMinutes: 'in {{count}} min',
+		inSeconds: 'in {{count}}s',
 		justNow: 'Только что',
 		longAgo: 'Давно',
 		minutesAgo: '{{count}} мин. назад',

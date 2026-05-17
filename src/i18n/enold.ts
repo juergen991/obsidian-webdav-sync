@@ -246,6 +246,7 @@ const en = {
 		progress: '⌛️ Sync progress: {{percent}}%',
 		progressStats: 'Completed {{completed}} / {{total}}',
 		progressTitle: 'Sync progress',
+		retryIn: 'Sync · retry in {{relativeTime}}',
 		runKind: {
 			fast: 'Fast',
 			normal: 'Normal',
@@ -260,6 +261,9 @@ const en = {
 	time: {
 		daysAgo: '{{count}}d ago',
 		hoursAgo: '{{count}}h ago',
+		inHours: 'in {{count}}h',
+		inMinutes: 'in {{count}} min',
+		inSeconds: 'in {{count}}s',
 		justNow: 'Just now',
 		longAgo: 'Long ago',
 		minutesAgo: '{{count}}min ago',
