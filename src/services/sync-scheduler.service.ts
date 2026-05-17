@@ -49,10 +49,7 @@ export default class SyncSchedulerService {
 			this.backoffIteration = 0;
 			this.nextAllowedSyncTime = 0;
 			this.plugin.observabilityService.clearBackoffStatus();
-		} else if (
-			this.settings.backoffRetry.enabled &&
-			Date.now() < this.nextAllowedSyncTime
-		) {
+		} else if (this.settings.backoffRetry.enabled && Date.now() < this.nextAllowedSyncTime) {
 			return Promise.resolve(false);
 		}
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SyncRunSnapshot } from '~/events';
 import type SyncExecutorService from '~/services/sync-executor.service';
 import type { SyncExecutionResult } from '~/services/sync-executor.service';
-import type { SyncRunSnapshot } from '~/events';
 import SyncSchedulerService from '~/services/sync-scheduler.service';
 import { SyncRunKind } from '~/types';
 
