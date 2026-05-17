@@ -41,13 +41,13 @@ export default class ObservabilityService {
 		this.unsubscribe();
 		this.progressModal?.close();
 		this.stopTimeUpdates();
-		this.clearBackoffStatus();
+		this.destroyBackoffTimer();
 		this.hideMobileSyncNotice();
 	}
 
 	setBackoffStatus(nextAllowedSyncTime: number): void {
 		this.stopTimeUpdates();
-		this.clearBackoffStatus();
+		this.destroyBackoffTimer();
 		if (nextAllowedSyncTime <= Date.now()) return;
 		this.backoffEndTime = nextAllowedSyncTime;
 		this.renderBackoffTick();
@@ -56,6 +56,12 @@ export default class ObservabilityService {
 	}
 
 	clearBackoffStatus(): void {
+		const wasActive = this.backoffEndTime > 0;
+		this.destroyBackoffTimer();
+		if (wasActive) this.restoreIdleStatus();
+	}
+
+	private destroyBackoffTimer(): void {
 		if (this.backoffInterval !== undefined) {
 			window.clearInterval(this.backoffInterval);
 			this.backoffInterval = undefined;
@@ -63,14 +69,18 @@ export default class ObservabilityService {
 		this.backoffEndTime = 0;
 	}
 
+	private restoreIdleStatus(): void {
+		if (this.lastSyncTime !== undefined)
+			this.setLastSuccessfulStatus(this.lastSyncTime, this.baseStatusText);
+		else this.syncStatusBar.setText('');
+	}
+
 	private renderBackoffTick(): void {
 		if (this.backoffEndTime - Date.now() <= 0) {
 			// Window expired without a new sync event. Fall back to the last
 			// known idle status so we don't leave a stale "retry in 0s" on screen.
-			this.clearBackoffStatus();
-			if (this.lastSyncTime !== undefined)
-				this.setLastSuccessfulStatus(this.lastSyncTime, this.baseStatusText);
-			else this.syncStatusBar.setText('');
+			this.destroyBackoffTimer();
+			this.restoreIdleStatus();
 			return;
 		}
 		this.syncStatusBar.setText(
@@ -93,12 +103,12 @@ export default class ObservabilityService {
 
 	private setCurrentStatus(text: string): void {
 		this.stopTimeUpdates();
-		this.clearBackoffStatus();
+		this.destroyBackoffTimer();
 		this.syncStatusBar.setText(text);
 	}
 
 	private setLastSuccessfulStatus(timestamp: number, text: string): void {
-		this.clearBackoffStatus();
+		this.destroyBackoffTimer();
 		this.lastSyncTime = timestamp;
 		this.baseStatusText = text;
 

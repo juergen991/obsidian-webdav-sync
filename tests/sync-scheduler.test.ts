@@ -100,6 +100,19 @@ describe('SyncSchedulerService backoff', () => {
 		expect(scheduler.backoffNextAllowedSyncTime).toBe(0);
 	});
 
+	it('completed_noop run resets backoff state', async () => {
+		const { scheduler, executeSync } = bed();
+		executeSync.mockResolvedValueOnce({ executed: false, run: retryableFail() });
+		await scheduler.requestSync({ runKind: SyncRunKind.normal, source: 'interval' });
+		await vi.runAllTimersAsync();
+		expect(scheduler.backoffNextAllowedSyncTime).toBeGreaterThan(0);
+
+		executeSync.mockResolvedValueOnce({ executed: true, run: makeRun('completed_noop') });
+		await scheduler.requestSync({ runKind: SyncRunKind.normal, source: 'manual' });
+		await vi.runAllTimersAsync();
+		expect(scheduler.backoffNextAllowedSyncTime).toBe(0);
+	});
+
 	it('does not increment when the setting is disabled', async () => {
 		const { scheduler, executeSync, plugin } = bed();
 		plugin.settings.backoffRetry.enabled = false;

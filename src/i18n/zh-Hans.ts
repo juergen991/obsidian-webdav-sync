@@ -251,7 +251,7 @@ const translation: typeof en = {
 		progress: '⌛️ 同步进度: {{percent}}%',
 		progressStats: '已完成 {{completed}} / {{total}}',
 		progressTitle: '同步进度',
-		retryIn: 'Sync · retry in {{relativeTime}}',
+		retryIn: 'Sync · retry {{relativeTime}}',
 		runKind: {
 			fast: '快速',
 			normal: '普通',

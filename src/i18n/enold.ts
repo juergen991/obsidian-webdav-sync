@@ -251,7 +251,7 @@ const en = {
 		progress: '⌛️ Sync progress: {{percent}}%',
 		progressStats: 'Completed {{completed}} / {{total}}',
 		progressTitle: 'Sync progress',
-		retryIn: 'Sync · retry in {{relativeTime}}',
+		retryIn: 'Sync · retry {{relativeTime}}',
 		runKind: {
 			fast: 'Fast',
 			normal: 'Normal',

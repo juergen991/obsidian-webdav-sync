@@ -253,7 +253,7 @@ const translation: typeof en = {
 		progress: '⌛️ Прогресс синхронизации: {{percent}}%',
 		progressStats: 'Выполнено {{completed}} / {{total}}',
 		progressTitle: 'Прогресс синхронизации',
-		retryIn: 'Sync · retry in {{relativeTime}}',
+		retryIn: 'Sync · retry {{relativeTime}}',
 		runKind: {
 			fast: 'Быстрая',
 			normal: 'Обычная',
