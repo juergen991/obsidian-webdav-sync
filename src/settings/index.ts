@@ -59,6 +59,7 @@ export type PluginSettings = {
 	minWebDAVRequestInterval: ToggleNumericSettingsField; // Value is min
 	startupSync: ToggleNumericSettingsField; // Value is delay
 	scheduledSync: ToggleNumericSettingsField; // Value is interval
+	backoffRetry: ToggleNumericSettingsField; // Value is initial interval in ms
 };
 
 export class SyncSettingTab extends PluginSettingTab {

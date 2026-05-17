@@ -177,5 +177,19 @@ export default class CommonSettings extends BaseSettings {
 			saveSettings: this.plugin.saveSettings,
 			type: UserInputType.Time,
 		});
+
+		generateSettingEntry({
+			container: this.containerEl,
+			desc: t('settings.backoffRetry.desc'),
+			field: this.plugin.settings.backoffRetry,
+			name: t('settings.backoffRetry.name'),
+			onToggle: (enabled) => {
+				if (!enabled) this.plugin.observabilityService.clearBackoffStatus();
+			},
+			placeholder: t('settings.backoffRetry.placeholder'),
+			rejectZero: true,
+			saveSettings: this.plugin.saveSettings,
+			type: UserInputType.Time,
+		});
 	}
 }

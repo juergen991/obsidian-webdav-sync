@@ -40,6 +40,10 @@ export default class WebDAVSyncPlugin extends Plugin {
 	private syncEncryptionContext: SyncEncryptionContext | undefined;
 	public settings: PluginSettings = {
 		account: '',
+		backoffRetry: {
+			enabled: false,
+			value: 10_000,
+		},
 		confirmBeforeDeleteInAutoSync: true,
 		confirmBeforeSync: true,
 		conflictStrategy: ConflictStrategy.DiffMatchPatch,

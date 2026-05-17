@@ -27,6 +27,11 @@ const translation: typeof en = {
 			name: '账号',
 			placeholder: '输入你的账号',
 		},
+		backoffRetry: {
+			desc: 'When a sync fails with a retryable error (network unreachable, 503, etc.), suppress automatic retries for an exponentially increasing window. Doubles per consecutive failure, capped at 30 minutes. A manual sync always runs and resets the backoff.',
+			name: 'Backoff on retryable failures',
+			placeholder: 'Initial interval (e.g. 10s, 1min)',
+		},
 		checkConnection: {
 			desc: '点击检查 WebDAV 连接',
 			failure: 'WebDAV 连接失败',

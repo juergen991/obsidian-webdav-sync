@@ -6,6 +6,7 @@ import SyncProgressModal from '~/components/SyncProgressModal';
 import { syncRun } from '~/events';
 import t from '~/i18n';
 import formatRelativeTime from '~/utils/format-relative-time';
+import formatTimeUntil from '~/utils/format-time-until';
 
 export const TERMINAL_STAGES: Array<SyncRunStage> = [
 	'completed',
@@ -25,6 +26,8 @@ export default class ObservabilityService {
 	private readonly syncStatusBar: HTMLElement;
 	private lastSyncTime: number | undefined;
 	private updateInterval: number | undefined;
+	private backoffInterval: number | undefined;
+	private backoffEndTime = 0;
 	private baseStatusText = '';
 	private mobileSyncNotice: Notice | undefined;
 	private mobileSyncNoticeHideTimeout: number | undefined;
@@ -38,7 +41,50 @@ export default class ObservabilityService {
 		this.unsubscribe();
 		this.progressModal?.close();
 		this.stopTimeUpdates();
+		this.clearBackoffStatus();
 		this.hideMobileSyncNotice();
+	}
+
+	setBackoffStatus(nextAllowedSyncTime: number): void {
+		this.stopTimeUpdates();
+		this.clearBackoffStatus();
+		if (nextAllowedSyncTime <= Date.now()) return;
+		this.backoffEndTime = nextAllowedSyncTime;
+		this.renderBackoffTick();
+		const tickMs = nextAllowedSyncTime - Date.now() <= 60_000 ? 1000 : 60_000;
+		this.backoffInterval = window.setInterval(() => this.renderBackoffTick(), tickMs);
+	}
+
+	clearBackoffStatus(): void {
+		if (this.backoffInterval !== undefined) {
+			window.clearInterval(this.backoffInterval);
+			this.backoffInterval = undefined;
+		}
+		this.backoffEndTime = 0;
+	}
+
+	private renderBackoffTick(): void {
+		if (this.backoffEndTime - Date.now() <= 0) {
+			// Window expired without a new sync event. Fall back to the last
+			// known idle status so we don't leave a stale "retry in 0s" on screen.
+			this.clearBackoffStatus();
+			if (this.lastSyncTime !== undefined)
+				this.setLastSuccessfulStatus(this.lastSyncTime, this.baseStatusText);
+			else this.syncStatusBar.setText('');
+			return;
+		}
+		this.syncStatusBar.setText(
+			t('sync.retryIn', { relativeTime: formatTimeUntil(this.backoffEndTime) }),
+		);
+	}
+
+	private isSilentlyFailed(run: SyncRunSnapshot): boolean {
+		return (
+			run.stage === 'failed' &&
+			run.errorSummary?.isRetryable === true &&
+			run.trigger !== 'manual' &&
+			this.plugin.settings.backoffRetry.enabled
+		);
 	}
 
 	syncMobileNoticeWithSettings() {
@@ -47,10 +93,12 @@ export default class ObservabilityService {
 
 	private setCurrentStatus(text: string): void {
 		this.stopTimeUpdates();
+		this.clearBackoffStatus();
 		this.syncStatusBar.setText(text);
 	}
 
 	private setLastSuccessfulStatus(timestamp: number, text: string): void {
+		this.clearBackoffStatus();
 		this.lastSyncTime = timestamp;
 		this.baseStatusText = text;
 
@@ -97,6 +145,11 @@ export default class ObservabilityService {
 			return;
 		}
 
+		if (this.isSilentlyFailed(run)) {
+			this.hideMobileSyncNotice();
+			return;
+		}
+
 		this.clearMobileSyncNoticeHideTimeout();
 		const text = this.getStatusText(run);
 
@@ -110,17 +163,21 @@ export default class ObservabilityService {
 	}
 
 	private applyStatus(run: SyncRunSnapshot) {
-		const text = this.getStatusText(run);
 		if (
 			(run.stage === 'completed' || run.stage === 'completed_noop') &&
 			(run.resultSummary?.failedTasks ?? 0) === 0 &&
 			run.timestamps.endedAt !== undefined
 		) {
-			this.setLastSuccessfulStatus(run.timestamps.endedAt, text);
+			this.setLastSuccessfulStatus(run.timestamps.endedAt, this.getStatusText(run));
 			return;
 		}
 
-		this.setCurrentStatus(text);
+		// Silently-failed runs: leave the existing status (executing/walking_remote)
+		// in place; the scheduler will replace it with the countdown via
+		// setBackoffStatus once updateBackoffFromResult has run.
+		if (this.isSilentlyFailed(run)) return;
+
+		this.setCurrentStatus(this.getStatusText(run));
 	}
 
 	private applyNotice(run: SyncRunSnapshot, previousRun?: SyncRunSnapshot) {
@@ -131,6 +188,7 @@ export default class ObservabilityService {
 		}
 
 		if (this.shouldUseMobileSyncNotice()) return;
+		if (this.isSilentlyFailed(run)) return;
 
 		const noticeText = this.getNoticeText(run, previousRun);
 		if (noticeText) new Notice(noticeText);
@@ -263,8 +321,9 @@ export default class ObservabilityService {
 	private applyProgressModal(run: SyncRunSnapshot, previousRun?: SyncRunSnapshot) {
 		const isNewStage = previousRun?.runId !== run.runId || previousRun.stage !== run.stage;
 		const failed = run.stage === 'failed' && run.resultSummary?.failed?.length;
-		if (((isNewStage && run.trigger === 'manual') || failed) && !this.progressModal)
-			this.createProgressModal().open();
+		const shouldAutoOpen =
+			(isNewStage && run.trigger === 'manual') || (failed && !this.isSilentlyFailed(run));
+		if (shouldAutoOpen && !this.progressModal) this.createProgressModal().open();
 		this.progressModal?.update(run);
 		if (failed) this.progressModal?.setFailedTasks(run.resultSummary?.failed ?? []);
 	}

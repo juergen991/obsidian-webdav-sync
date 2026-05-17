@@ -3,11 +3,14 @@ import type WebDAVSyncPlugin from '~';
 import type { SyncTrigger } from '~/events';
 import { syncRun } from '~/events';
 import { SyncRunKind } from '~/types';
+import computeBackoffDelay from '~/utils/compute-backoff-delay';
 import { buildRules, needIncludeFromGlobRules } from '~/utils/glob-match';
+import logger from '~/utils/logger';
 import waitUntil from '~/utils/wait-until';
 import type {
 	default as SyncExecutorService,
 	SyncExecutionRequest,
+	SyncExecutionResult,
 	SyncOptions,
 } from './sync-executor.service';
 
@@ -25,6 +28,8 @@ export default class SyncSchedulerService {
 	private realtimeSyncTimer?: number;
 	private scheduledSyncTimer?: number;
 	private startupSyncTimer?: number;
+	private backoffIteration = 0;
+	private nextAllowedSyncTime = 0;
 
 	constructor(
 		private readonly plugin: WebDAVSyncPlugin,
@@ -35,7 +40,22 @@ export default class SyncSchedulerService {
 		return this.plugin.settings;
 	}
 
+	get backoffNextAllowedSyncTime(): number {
+		return this.nextAllowedSyncTime;
+	}
+
 	requestSync(options: SyncOptions & { source: SyncTrigger }): Promise<boolean> {
+		if (options.source === 'manual') {
+			this.backoffIteration = 0;
+			this.nextAllowedSyncTime = 0;
+			this.plugin.observabilityService.clearBackoffStatus();
+		} else if (
+			this.settings.backoffRetry.enabled &&
+			Date.now() < this.nextAllowedSyncTime
+		) {
+			return Promise.resolve(false);
+		}
+
 		return new Promise<boolean>((resolve, reject) => {
 			this.pendingRequests.push({
 				...options,
@@ -138,6 +158,61 @@ export default class SyncSchedulerService {
 		this.isScheduling = false;
 	}
 
+	private partitionByBackoff(batch: Array<SyncRequest>): {
+		runnable: Array<SyncRequest>;
+		blocked: Array<SyncRequest>;
+	} {
+		if (!this.settings.backoffRetry.enabled || Date.now() >= this.nextAllowedSyncTime)
+			return { blocked: [], runnable: batch };
+		const blocked: Array<SyncRequest> = [];
+		const runnable: Array<SyncRequest> = [];
+		for (const request of batch) {
+			if (request.source === 'manual') runnable.push(request);
+			else blocked.push(request);
+		}
+		return { blocked, runnable };
+	}
+
+	private updateBackoffFromResult(result: SyncExecutionResult): void {
+		const run = result.run;
+		if (!run) return;
+
+		if (run.stage === 'completed' || run.stage === 'completed_noop') {
+			this.backoffIteration = 0;
+			this.nextAllowedSyncTime = 0;
+			return;
+		}
+
+		if (
+			run.stage === 'failed' &&
+			run.errorSummary?.isRetryable === true &&
+			this.settings.backoffRetry.enabled
+		) {
+			this.backoffIteration += 1;
+			const delay = computeBackoffDelay(
+				this.backoffIteration,
+				this.settings.backoffRetry.value,
+			);
+			this.nextAllowedSyncTime = Date.now() + delay;
+			logger.info(
+				'Backoff active',
+				{
+					delayMs: delay,
+					event: 'backoff_active',
+					iteration: this.backoffIteration,
+					nextAllowedSyncTime: this.nextAllowedSyncTime,
+				},
+				{ category: 'sync.lifecycle' },
+			);
+			// Drive the status-bar countdown from here (not from applyStatus): the
+			// syncRun subscription fires inside finalizeSyncRun, before this code
+			// runs, so reading nextAllowedSyncTime from applyStatus would yield a
+			// stale value.
+			this.plugin.observabilityService.setBackoffStatus(this.nextAllowedSyncTime);
+		}
+		// 'cancelled' or non-retryable 'failed' → leave state untouched
+	}
+
 	private reduceBatch(batch: Array<SyncRequest>): SyncExecutionRequest {
 		const runKind = batch.some((request) => request.runKind === SyncRunKind.normal)
 			? SyncRunKind.normal
@@ -160,11 +235,20 @@ export default class SyncSchedulerService {
 	private async flush() {
 		this.isFlushing = true;
 		const batch = this.pendingRequests.splice(0, this.pendingRequests.length);
+		const { runnable, blocked } = this.partitionByBackoff(batch);
+		for (const request of blocked) request.resolve(false);
+
+		if (runnable.length === 0) {
+			this.isFlushing = false;
+			return;
+		}
+
 		try {
-			const result = await this.syncExecutor.executeSync(this.reduceBatch(batch));
-			for (const request of batch) request.resolve(result.executed);
+			const result = await this.syncExecutor.executeSync(this.reduceBatch(runnable));
+			this.updateBackoffFromResult(result);
+			for (const request of runnable) request.resolve(result.executed);
 		} catch (error) {
-			for (const request of batch) request.reject(error);
+			for (const request of runnable) request.reject(error);
 		} finally {
 			this.isFlushing = false;
 		}
