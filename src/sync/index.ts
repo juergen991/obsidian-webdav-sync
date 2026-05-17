@@ -240,6 +240,7 @@ export default class SyncEngine {
 					errorSummary:
 						failedCount > 0
 							? {
+									isRetryable: false,
 									message: t('sync.completeWithFailed', { failedCount }),
 								}
 							: undefined,

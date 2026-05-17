@@ -1,3 +1,4 @@
+import isRetryableError from '~/utils/is-retryable-error';
 import logger from '~/utils/logger';
 import type { SyncErrorSummary, SyncRunSnapshot, SyncRunStage, SyncRunTimestamps } from '.';
 import { syncRun, updateSyncRunSnapshot } from '.';
@@ -41,6 +42,7 @@ function createSyncErrorSummary(
 	if (errorSummary !== undefined) return errorSummary;
 	if (!error) return undefined;
 	return {
+		isRetryable: isRetryableError(error),
 		message: error.message,
 		name: error.name,
 	};

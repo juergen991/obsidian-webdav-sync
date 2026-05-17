@@ -57,6 +57,7 @@ export type SyncResultSummary = {
 export type SyncErrorSummary = {
 	message: string;
 	name?: string;
+	isRetryable: boolean;
 };
 
 export type SyncRunTimestamps = {
